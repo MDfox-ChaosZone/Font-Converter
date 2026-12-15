@@ -9,7 +9,7 @@ build = "build.rs"
 
 [dependencies]
 serde.workspace = true
-walkdir = "2"
+walkdir = "3"
 tempfile = "3"
 thiserror = "2"
 
