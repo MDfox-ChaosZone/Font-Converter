@@ -23,7 +23,7 @@ def cursor(action,*args):
     sp.run(["xdotool",*args],env=env,check=True)
 def click(proc,wid):
     r=surface(proc)
-    cursor("set",r["x"]+r["width"]-65,r["y"]+r["height"]-32)
+    cursor("set",r["x"]+r["width"]-180,r["y"]+r["height"]-66)
     cursor("press");time.sleep(.1);cursor("release")
 def drag(proc,wid,paths):
     src=sp.Popen(["/usr/bin/python3","qa/linux_drag.py",*paths])

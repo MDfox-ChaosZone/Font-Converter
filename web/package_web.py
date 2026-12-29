@@ -7,7 +7,7 @@ import json
 import zipfile
 from html import escape
 
-from build import DIST, HERE, ROOT, build
+from build import DIST, HERE, LICENSE_FILES, ROOT, SITE_FILES, build
 
 
 def b64(data):
@@ -25,7 +25,7 @@ def offline():
         'href="data:image/png;base64,' + b64((DIST / "logo.png").read_bytes()) + '"',
     )
     notices = "\n\n".join(
-        p.name + "\n" + p.read_text(encoding="utf8") for p in sorted(DIST.glob("*.txt"))
+        name + "\n" + (DIST / name).read_text(encoding="utf8") for name in LICENSE_FILES
     )
     html = html.replace(
         "<body>", '<body>\n<template id="licenses">' + escape(notices) + "</template>"
@@ -63,7 +63,6 @@ if __name__ == "__main__":
     with zipfile.ZipFile(
         dest / "Font-Converter-3.0-web.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9
     ) as z:
-        for p in sorted(DIST.iterdir()):
-            if p.is_file():
-                z.write(p, p.name)
+        for name in SITE_FILES:
+            z.write(DIST / name, name)
     print(dest)

@@ -3,3 +3,4 @@
 licenses/*.txt whitespace=-trailing-space
 tests/fixtures/*-OFL.txt whitespace=-trailing-space
 tests/fixtures/*-LICENSE.txt whitespace=-trailing-space
+app/assets/*-OFL.txt whitespace=-trailing-space

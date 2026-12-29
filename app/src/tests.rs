@@ -37,7 +37,7 @@ fn shot(a: &mut Studio, name: &str, w: f32, h: f32) {
         .unwrap();
 }
 #[test]
-#[ignore = "renders prototype screenshots"]
+#[ignore = "renders desktop screenshots"]
 fn screenshots() {
     let mut a = Studio::new();
     shot(&mut a, "home", 1060., 730.);
@@ -109,7 +109,7 @@ fn icon() {
     ico.extend_from_slice(&(data.len() as u32).to_le_bytes());
     ico.extend_from_slice(&22u32.to_le_bytes());
     ico.extend(data);
-    std::fs::write("assets/font-converter.ico", ico).unwrap()
+    std::fs::write("../assets/icons/icon.ico", ico).unwrap()
 }
 #[test]
 fn conflicts_and_remove() {
@@ -202,9 +202,9 @@ fn retry_keeps_completed_outputs() {
 #[test]
 #[ignore = "export desktop artwork for the static 3.0 client"]
 fn web_artwork() {
-    for (name, image) in [("cover", artwork::cover()), ("logo", artwork::logo())] {
+    for (name, image) in [("cover", artwork::cover()), ("icons/icon", artwork::logo())] {
         let (w, h) = image.size();
-        let file = std::fs::File::create(format!("web/{name}.png")).unwrap();
+        let file = std::fs::File::create(format!("../assets/{name}.png")).unwrap();
         let mut enc = png::Encoder::new(file, w, h);
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);

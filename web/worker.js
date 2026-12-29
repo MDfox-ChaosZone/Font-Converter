@@ -1,7 +1,5 @@
 // All font bytes stay in this worker. Each job owns a fresh codec instance.
-self.onmessage = async ({ data }) => {
-  // The original web client passes a File directly. 3.0 also supplies a shared compiled module.
-  const file = data.file ?? data;
+self.onmessage = async ({ data: {file, module} }) => {
   try {
     const maxInput = 256 * 1024 * 1024;
     if (file.size > maxInput) throw new Error("Input exceeds 256 MiB");
@@ -12,7 +10,6 @@ self.onmessage = async ({ data }) => {
     if (input.length < (decode ? 48 : 12) || !sfnt(tag(decode ? 4 : 0))) {
       throw new Error("Choose a TTF, OTF or WOFF2 font (collections are unsupported)");
     }
-    const extension = decode ? (tag(4) === "OTTO" ? "otf" : "ttf") : "woff2";
     const wasi = {
       clock_time_get(clockId, _precision, output) {
         let nanos;
@@ -26,9 +23,7 @@ self.onmessage = async ({ data }) => {
       proc_exit: () => { throw new Error("Codec stopped while reading this font"); },
     };
     const imports = { wasi_snapshot_preview1: wasi };
-    const instance = data.module
-      ? await WebAssembly.instantiate(data.module, imports)
-      : (await WebAssembly.instantiateStreaming(fetch(new URL("./codec.wasm", self.location.href)), imports)).instance;
+    const instance = await WebAssembly.instantiate(module, imports);
     const codec = instance.exports;
     codec._initialize();
     const allocate = size => {
@@ -50,7 +45,7 @@ self.onmessage = async ({ data }) => {
     const length = new DataView(codec.memory.buffer).getUint32(written, true);
     if (!length || length > capacity) throw new Error("Invalid codec result");
     const bytes = new Uint8Array(codec.memory.buffer, output, length).slice();
-    self.postMessage({ bytes, extension }, [bytes.buffer]);
+    self.postMessage({ bytes }, [bytes.buffer]);
   } catch (error) {
     self.postMessage({ error: String(error.message || error) });
   }

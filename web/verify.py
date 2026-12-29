@@ -11,9 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 
 HERE = Path(__file__).resolve().parent
 BASE = os.environ.get("FONT_WEB_URL", "http://127.0.0.1:8137/")
-OFFLINE = (HERE.parents[1] / "dist/Font-Converter-3.0-offline.html").as_uri()
-FIXTURES = HERE.parents[1] / "tests" / "fixtures"
-ASSETS = HERE.parent / "assets"
+OFFLINE = (HERE.parent / "dist/Font-Converter-3.0-offline.html").as_uri()
+FIXTURES = HERE.parent / "tests" / "fixtures"
+ASSETS = HERE.parent / "app" / "assets"
 INPUTS = [
     ASSETS / "fraunces.ttf",
     ASSETS / "manrope.ttf",

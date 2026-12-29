@@ -43,13 +43,13 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan-dev rpm
+          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev rpm
           ARCH=x86_64
           if [[ '${{ matrix.target }}' == aarch64* ]]; then ARCH=aarch64; fi
           curl --fail --location "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage" -o "$RUNNER_TEMP/appimagetool"
           chmod +x "$RUNNER_TEMP/appimagetool"
           echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
-      - run: cargo test --locked -p font-converter-engine -p font-converter-cli
+      - run: cargo test --locked --workspace
       - run: cargo build --locked --release --target ${{ matrix.target }}
       - name: Package native artifacts
         run: python packaging/package.py --target ${{ matrix.target }} --skip-build
@@ -81,6 +81,6 @@ jobs:
         run: |
           set -euo pipefail
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --draft --title "Font Converter $TAG" --notes "Native GPUI release. See README for platform requirements and CLI v2."
+            gh release create "$TAG" --verify-tag --draft --title "Font Converter $TAG" --notes "Font Converter with CPUI. See README for platforms and CLI usage."
           fi
           find artifacts -type f ! -name SHA256SUMS ! -name build.json -print0 | xargs -0 gh release upload "$TAG" --clobber

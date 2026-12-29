@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["engine", "desktop", "cli"]
+members = ["engine", "app", "cli"]
 
 [workspace.package]
-version = "2.0.0"
+version = "3.0.0-alpha.1"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"

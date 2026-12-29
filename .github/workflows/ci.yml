@@ -37,7 +37,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan-dev
+          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev
       - run: cargo fmt --all -- --check
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -48,3 +48,19 @@ jobs:
           EXE="target/${{ matrix.target }}/release/font-converter-cli"
           if [[ "${{ runner.os }}" == "Windows" ]]; then EXE="$EXE.exe"; fi
           "$EXE" --json --dry-run tests/fixtures/Abel-Regular.ttf
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web
+      - run: cargo clippy --locked --release -p font-converter --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo build --locked --release -p font-converter --target wasm32-unknown-unknown

@@ -48,7 +48,7 @@ int main(int argc,const char **argv) {
         if([args[1] isEqual:@"click"]){
             [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:NSApplicationActivateIgnoringOtherApps];
             usleep(150000);
-            CGPoint p=CGPointMake(CGRectGetMaxX(bounds)-65,CGRectGetMaxY(bounds)-32);
+            CGPoint p=CGPointMake(CGRectGetMaxX(bounds)-180,CGRectGetMaxY(bounds)-66);
             mouse(kCGEventMouseMoved,p); mouse(kCGEventLeftMouseDown,p); usleep(80000); mouse(kCGEventLeftMouseUp,p);return 0;
         }
         if(argc<4)return 2;

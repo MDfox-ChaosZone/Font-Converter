@@ -237,7 +237,8 @@ impl Studio {
             });
         });
         ui.dialog("about").title("Font Converter 3.0").children(|ui| {
-            ui.text(if cfg!(target_arch="wasm32") { "CPUI Web  ·  3.0.0-alpha.1" } else {"CPUI 原型  ·  3.0.0-alpha.1"}).muted();
+            let platform = if cfg!(target_arch = "wasm32") { "CPUI Web" } else { "CPUI" };
+            ui.text(format!("{platform}  ·  {}", env!("CARGO_PKG_VERSION"))).muted();
             ui.text("将 TTF / OTF 压缩为 WOFF2，或根据 WOFF2 的字体类型还原为 TTF / OTF。暂不支持字体集合和 WOFF1。");
             #[cfg(target_arch="wasm32")]
             ui.text("下载前请保持页面打开。单个输入上限 256 MiB，WOFF2 解压上限 128 MiB，预览上限 64 MiB。");

@@ -63,8 +63,10 @@ impl Studio {
     fn new() -> Self {
         Self {
             q: Queue::default(),
-            logo: Bitmap::from_png(include_bytes!("../web/logo.png")).expect("application logo"),
-            hero: Bitmap::from_png(include_bytes!("../web/cover.png")).expect("format artwork"),
+            logo: Bitmap::from_png(include_bytes!("../../assets/icons/icon.png"))
+                .expect("application logo"),
+            hero: Bitmap::from_png(include_bytes!("../../assets/cover.png"))
+                .expect("format artwork"),
             dark: false,
             sample: 0,
             #[cfg(not(target_arch = "wasm32"))]
@@ -223,7 +225,7 @@ fn main() {
     let options = cpui::Options::new("Font Converter 3.0")
         .canvas("cpui")
         .theme(theme(false))
-        .font(cpui::FontSpec::Bytes(include_bytes!("../web/ui.ttf")));
+        .font(cpui::FontSpec::Bytes(include_bytes!("../assets/ui.ttf")));
     cpui::run(options, Studio::new()).expect("CPUI Web");
 }
 

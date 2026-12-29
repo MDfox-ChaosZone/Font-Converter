@@ -26,7 +26,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan-dev libx11-dev libxi-dev libxcb-xkb-dev rpm
+          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libx11-dev libxi-dev libxcb-xkb-dev rpm
           curl -fLsS --retry 3 https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage -o "$RUNNER_TEMP/appimagetool"
           chmod +x "$RUNNER_TEMP/appimagetool"
           echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
@@ -70,7 +70,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
-      - name: Fetch packaged binaries of the verified GPUI source
+      - name: Fetch packaged binaries of the verified CPUI source
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.target }}
@@ -85,7 +85,7 @@ jobs:
       - if: runner.os == 'Linux' && !cancelled()
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth openbox xdotool python3-gi gir1.2-gtk-3.0 imagemagick libxkbcommon-x11-0 mesa-vulkan-drivers
+          sudo apt-get install -y xvfb xauth openbox xdotool python3-gi gir1.2-gtk-3.0 imagemagick libxkbcommon-x11-0
           cd "$RUNNER_TEMP/packages"
           sudo dpkg -i ./*.deb || sudo apt-get -fy install
           echo "GUI=$(command -v font-converter)" >> "$GITHUB_ENV"
@@ -134,7 +134,7 @@ jobs:
           echo "GUI=$PWD/squashfs-root/AppRun" >> "$GITHUB_ENV"
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y sway grim xdotool x11-utils xvfb xauth python3-gi gir1.2-gtk-3.0 mesa-vulkan-drivers libxkbcommon-x11-0
+          sudo apt-get install -y sway grim xdotool x11-utils xvfb xauth python3-gi gir1.2-gtk-3.0 libxkbcommon-x11-0
       - name: Native Wayland drag, mixed batch and cancellation from AppImage
         run: xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash qa/wayland.sh
       - uses: actions/upload-artifact@v7

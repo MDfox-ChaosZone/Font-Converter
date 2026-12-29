@@ -37,6 +37,7 @@ def main():
     parser.add_argument('--skip-build', action='store_true')
     args = parser.parse_args()
     version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
+    numeric_version = version.split('-')[0]
     target = args.target
     arch = 'arm64' if target.startswith('aarch64') else 'x64'
     os_name = 'windows' if 'windows' in target else 'macos' if 'apple' in target else 'linux'
@@ -78,14 +79,22 @@ def main():
                 executable.mkdir(parents=True)
                 resources.mkdir()
                 shutil.copy2(gui, executable / gui.name)
-                shutil.copy2(ROOT / 'assets/icons/icon.icns', resources / 'icon.icns')
+                # The shared 128px PNG is the ic07 entry in the macOS icon.
+                png = (ROOT / "assets/icons/icon.png").read_bytes()
+                expected = (128).to_bytes(4, "big") * 2
+                if png[16:24] != expected:
+                    raise ValueError("Expected a 128x128 app icon")
+                entry = b"ic07" + (len(png) + 8).to_bytes(4, "big") + png
+                (resources / "icon.icns").write_bytes(
+                    b"icns" + (len(entry) + 8).to_bytes(4, "big") + entry
+                )
                 notices(resources)
                 import plistlib
                 (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({
                     'CFBundleName': 'Font Converter', 'CFBundleDisplayName': 'Font Converter',
                     'CFBundleIdentifier': IDENTIFIER, 'CFBundleExecutable': 'font-converter',
-                    'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version,
-                    'CFBundleVersion': version, 'CFBundleIconFile': 'icon.icns',
+                    'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': numeric_version,
+                    'CFBundleVersion': numeric_version, 'CFBundleIconFile': 'icon.icns',
                     'NSHighResolutionCapable': True, 'LSMinimumSystemVersion': '15.0',
                 }))
                 identity = os.environ.get('APPLE_SIGNING_IDENTITY')
@@ -112,10 +121,11 @@ def main():
     print(dist)
 
 def linux_packages(stage, dist, gui, base, version, target):
+    version = version.replace('-', '~', 1)
     root = stage / 'linux'
     binary_dir = root / 'usr/bin'
     desktop_dir = root / 'usr/share/applications'
-    icon_dir = root / 'usr/share/icons/hicolor/256x256/apps'
+    icon_dir = root / 'usr/share/icons/hicolor/128x128/apps'
     doc = root / 'usr/share/doc/font-converter'
     for directory in (binary_dir, desktop_dir, icon_dir, doc):
         directory.mkdir(parents=True)
@@ -128,7 +138,7 @@ def linux_packages(stage, dist, gui, base, version, target):
     shutil.copytree(root,deb_root)
     (deb_root / 'DEBIAN').mkdir()
     deb_arch = 'arm64' if target.startswith('aarch64') else 'amd64'
-    (deb_root / 'DEBIAN/control').write_text(f'Package: font-converter\nVersion: {version}\nArchitecture: {deb_arch}\nMaintainer: Font Converter contributors\nSection: utils\nPriority: optional\nDepends: libc6, libstdc++6, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-6, libxcb1, libvulkan1\nDescription: Native TTF/OTF and WOFF2 font converter\n')
+    (deb_root / 'DEBIAN/control').write_text(f'Package: font-converter\nVersion: {version}\nArchitecture: {deb_arch}\nMaintainer: Font Converter contributors\nSection: utils\nPriority: optional\nDepends: libc6, libstdc++6, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-6, libxcb1\nDescription: Native TTF/OTF and WOFF2 font converter\n')
     run('dpkg-deb','--root-owner-group','--build',deb_root,dist / f'{base}.deb')
     rpm = stage / 'rpm'
     for name in ('BUILD','BUILDROOT','RPMS','SOURCES','SPECS','SRPMS'):
@@ -143,7 +153,7 @@ Summary: Native font format converter
 License: MIT AND Apache-2.0
 Source0: app.tar.gz
 AutoReqProv: yes
-Requires: vulkan-loader, fontconfig, libxkbcommon, libxkbcommon-x11, wayland-libs
+Requires: fontconfig, libxkbcommon, libxkbcommon-x11, wayland-libs
 %description
 Convert TTF/OTF fonts and WOFF2 fonts locally.
 %prep
@@ -154,7 +164,7 @@ tar -xzf %{{SOURCE0}} -C %{{buildroot}}
 %files
 /usr/bin/font-converter
 /usr/share/applications/*
-/usr/share/icons/hicolor/256x256/apps/*
+/usr/share/icons/hicolor/128x128/apps/*
 /usr/share/doc/font-converter
 ''')
     run('rpmbuild','-bb','--define',f'_topdir {rpm}','--define','_build_id_links none',spec)

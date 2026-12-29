@@ -1,17 +1,41 @@
-"""Build the static GPUI client from the same checkout. See README.md."""
+"""Build the shared CPUI app for the browser, plus its local WOFF2 worker."""
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from shutil import copyfile
 
-WEB = Path(__file__).resolve().parent
-ROOT = WEB.parent
-DIST = WEB / "dist"
-TARGET = WEB / "target"
-WASM = "wasm32-unknown-unknown"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+DIST = HERE / "dist"
+TARGET = ROOT / "target" / "web"
+NOTICES = (
+    ROOT / "app/assets/NotoSansSC-OFL.txt",
+    ROOT / "licenses/CPUI-LICENSE.txt",
+    ROOT / "licenses/CPUI-NOTICE.txt",
+    HERE / "wasm-bindgen-MIT.txt",
+)
+LICENSE_FILES = (
+    "LICENSE.txt",
+    "woff2-LICENSE.txt",
+    "brotli-LICENSE.txt",
+    *(p.name for p in NOTICES),
+)
+SITE_FILES = (
+    "index.html",
+    "bridge.js",
+    "studio.js",
+    "worker.js",
+    "studio_bg.wasm",
+    "codec.wasm",
+    "logo.png",
+    *LICENSE_FILES,
+)
 
 
 def build_codec(sdk):
@@ -73,51 +97,81 @@ def build_codec(sdk):
     )
 
 
-def build_ui(sdk, bindgen):
-    env = os.environ.copy()
-    env.update(
-        CC_wasm32_unknown_unknown=str(sdk / "bin/clang"),
-        AR_wasm32_unknown_unknown=str(sdk / "bin/llvm-ar"),
-        CFLAGS_wasm32_unknown_unknown="--target=wasm32-unknown-unknown",
+def build(sdk):
+    DIST.mkdir(exist_ok=True)
+    if sdk:
+        build_codec(sdk.resolve())
+    elif not (DIST / "codec.wasm").is_file():
+        raise SystemExit("First build requires --sdk PATH_TO_WASI_SDK")
+    tool = "wasm-bindgen.exe" if sys.platform == "win32" else "wasm-bindgen"
+    local = ROOT / "tools" / tool
+    bindgen = os.environ.get("WASM_BINDGEN") or (
+        str(local) if local.exists() else shutil.which(tool)
     )
+    if not bindgen:
+        raise SystemExit("Install wasm-bindgen-cli 0.2.131 or set WASM_BINDGEN")
+    target = "wasm32-unknown-unknown"
     subprocess.run(
-        ["cargo", "build", "--locked", "--release", "--target", WASM],
-        cwd=WEB,
-        env=env,
+        [
+            "cargo",
+            "build",
+            "--locked",
+            "--release",
+            "--target",
+            target,
+            "-p",
+            "font-converter",
+            "--target-dir",
+            "target",
+        ],
+        cwd=ROOT,
+        # Keep target_features for wasm-bindgen. Native releases can strip symbols.
+        env={**os.environ, "CARGO_PROFILE_RELEASE_STRIP": "debuginfo"},
         check=True,
     )
-    release = TARGET / WASM / "release"
     subprocess.run(
         [
             bindgen,
-            release / "font_web_gpui.wasm",
             "--target",
-            "web",
+            "no-modules",
             "--no-typescript",
             "--out-dir",
-            DIST,
+            str(DIST),
             "--out-name",
-            "gpui",
+            "studio",
+            str(ROOT / "target" / target / "release" / "font-converter.wasm"),
         ],
         check=True,
     )
-    subprocess.run([sdk / "bin/llvm-strip", "--strip-all", DIST / "gpui_bg.wasm"], check=True)
+    copyfile(ROOT / "assets/icons/icon.png", DIST / "logo.png")
+    for path in (*NOTICES, HERE / "worker.js"):
+        copyfile(path, DIST / path.name)
+    for pkg in ["woff2", "brotli"]:
+        copyfile(ROOT / "vendor" / pkg / "LICENSE", DIST / (pkg + "-LICENSE.txt"))
+    copyfile(ROOT / "LICENSE", DIST / "LICENSE.txt")
+
+    def version(name):
+        return (
+            name + "?v=" + hashlib.sha256((DIST / name).read_bytes()).hexdigest()[:12]
+        )
+
+    bridge = "\n".join(
+        (HERE / name).read_text(encoding="utf-8")
+        for name in ("font.js", "zip.js", "bridge.js")
+    )
+    for name in ["codec.wasm", "worker.js", "studio_bg.wasm"]:
+        bridge = bridge.replace('"./' + name + '"', '"./' + version(name) + '"')
+    (DIST / "bridge.js").write_bytes(bridge.encode())
+    html = (HERE / "index.html").read_text(encoding="utf-8")
+    for name in ["studio.js", "bridge.js"]:
+        html = html.replace('src="' + name + '"', 'src="' + version(name) + '"')
+    (DIST / "index.html").write_bytes(html.encode())
+    print(DIST)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sdk", type=Path, required=True, help="WASI SDK directory")
     parser.add_argument(
-        "--bindgen", default="wasm-bindgen", help="wasm-bindgen CLI executable"
+        "--sdk", type=Path, help="WASI SDK root, omit for UI-only rebuild"
     )
-    args = parser.parse_args()
-    sdk = args.sdk.resolve()
-    build_codec(sdk)
-    build_ui(sdk, args.bindgen)
-    for name in ("index.html", "page.css", "browser.js", "worker.js"):
-        shutil.copy2(WEB / name, DIST / name)
-    for package in ("woff2", "brotli"):
-        shutil.copy2(ROOT / "vendor" / package / "LICENSE", DIST / (package + "-LICENSE.txt"))
-    shutil.copy2(ROOT / "tests/fixtures/SourceCodePro-LICENSE.txt", DIST)
-    shutil.copy2(ROOT / "LICENSE", DIST / "LICENSE.txt")
-    shutil.copy2(ROOT / "licenses/GPUI-APACHE-2.0.txt", DIST / "Apache-2.0.txt")
+    build(parser.parse_args().sdk)

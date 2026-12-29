@@ -56,14 +56,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-GPUI snapshot 0.3.13 (published as gpui-pre)
----------------------------------------------
-Source: https://github.com/zed-industries/zed
-Licensed under Apache-2.0. Full license: licenses/GPUI-APACHE-2.0.txt.
-GPUI copyright Zed Industries contributors.
+CPUI 0.4.3
+----------
+Source: https://github.com/DEEIX-AI/cpui
+See licenses/CPUI-LICENSE.txt and licenses/CPUI-NOTICE.txt.
 
-Font fixtures and embedded web font
------------------------------------
+Web interface and test fonts
+----------------------------
+Web UI: subset of Noto Sans SC, app/assets/NotoSansSC-OFL.txt.
+Artwork and tests: Fraunces, Lobster and Manrope, app/assets/*-OFL.txt.
 Abel: Google Fonts commit 7ff85c87f93ea6cca5f41c69f2e4edcb90240f26.
 Source Code Pro: Adobe commit 803b7e23ec97ae58b6232ea76519a76d428ba268.
 SIL Open Font License 1.1: tests/fixtures/Abel-OFL.txt and SourceCodePro-LICENSE.txt.

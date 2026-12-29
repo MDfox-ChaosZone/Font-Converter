@@ -6,3 +6,8 @@
 *.pdb
 .DS_Store
 __pycache__/
+/tools/
+.ruff_cache/
+/app/screens/
+/web/shots/
+/web/dist/

@@ -1,16 +1,17 @@
 [package]
-name = "font-converter-3"
-version = "3.0.0-alpha.1"
-edition = "2024"
-license = "MIT"
+name = "font-converter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
 publish = false
-
-[workspace]
 
 [dependencies]
 cpui = "=0.4.3"
 ttf-parser = "0.25"
-tiny-skia = {version="0.12",default-features=false,features=["std","simd"]}
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.131"
 
@@ -23,11 +24,3 @@ png = "0.18"
 
 [build-dependencies]
 winresource = "0.1"
-
-[profile.release]
-strip = true
-opt-level = "s"
-
-[profile.release.package.font-converter-engine]
-opt-level = 3
-
