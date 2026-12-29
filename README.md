@@ -4,7 +4,6 @@
 
 <p align="center">
   <img src="assets/screenshots/font-converter-gpui-light-en.png" alt="Native GPUI desktop, English light theme" width="90%">
-  <img src="assets/screenshots/font-converter-gpui-dark-zh.png" alt="Native GPUI desktop, Chinese dark theme" width="90%">
 
 </p>
 
@@ -14,7 +13,9 @@ Font Converter is a native **Rust + GPUI** desktop application with an independe
 
 ### Desktop
 
-Add files, add folders recursively, drop files/folders into the window, or pass font paths on the command line (for example "Open with" or dropping fonts onto the executable). The window is a single column: conversion mode and the add buttons on top, the queue in the middle, and the output folder with Convert at the bottom. Existing-output policy, parallelism (1–32), theme and language sit in the ⋯ menu. Each queue row is one line: a status mark, the file name and folder, and the conversion with sizes (or the error); hover for the full path, and use the hover buttons (or Ctrl+R / Delete on the selected row) to show it in its folder or remove it.
+Start by choosing or dropping fonts or folders into the full-width queue. Folders are scanned recursively. Once files are present, **Add** selects fonts and its arrow offers **Add folder**. A shared output format appears beside the queue count. Mixed batches show the conversion direction per row, and duplicate filenames show their source folders.
+
+Click **Save to** in the footer to choose where converted fonts go. A reset arrow appears for a custom destination. The gear opens conversion mode and parallel tasks. The theme and language buttons sit at the right of the footer. Existing outputs are skipped by default. To change that behavior, add files and open **⋯ → If output exists**. The footer shows when overwrite is enabled. During conversion it shows progress and Cancel. Click the failed count after completion to inspect those files, or open the output folder when the results share a destination.
 
 Outputs default to the source directory. A selected output directory preserves relative paths beneath each selected input folder. Individually supplied files use their filename. Duplicate inputs are deduplicated; competing outputs and outputs replacing an input are errors. Existing outputs default to skip; error and overwrite are explicit options. Directory symlinks are not traversed.
 
@@ -39,10 +40,10 @@ JSON stdout contains one final report with `formatVersion: 2`, `options`, `items
 
 ### Build and test
 
-Requirements: Rust stable (locally validated with Rust 1.99.1), Git submodules and a C/C++ compiler. Windows: MSVC and Windows SDK. macOS: Xcode command-line tools, macOS 15+. Linux: Ubuntu 24.04 libraries below, X11/Wayland graphical session and a working Vulkan driver.
+Requirements: Rust 1.100 or newer, Git submodules and a C/C++ compiler. Windows: MSVC and Windows SDK. macOS: Xcode command-line tools, macOS 15+. Linux: Ubuntu 24.04 libraries below, X11/Wayland graphical session and a working Vulkan driver.
 
 ```sh
-git submodule update --init --recursive
+git submodule update --init
 cargo run --locked -p font-converter
 cargo build --locked --release -p font-converter-cli
 cargo test --locked --workspace
@@ -78,7 +79,7 @@ CI covers all five targets. Tag-triggered automation builds a draft release afte
 - `vendor`: pinned Google WOFF2 and Brotli submodules.
 - `packaging`: independent native packaging.
 
-Application: [MIT](LICENSE). Third-party notices: [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); additional full licenses in `licenses/`. The desktop depends directly on the published GPUI snapshot (`gpui-pre` / `gpui-pre-platform` 0.3.12, pinned).
+Application: [MIT](LICENSE). Third-party notices: [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); additional full licenses in `licenses/`. The desktop depends directly on the published GPUI snapshot (`gpui-pre` / `gpui-pre-platform` 0.3.13, pinned).
 
 ## 简体中文
 
@@ -86,7 +87,13 @@ Font Converter 是基于 **Rust + GPUI** 的原生桌面应用，另提供独立
 
 ### 使用
 
-添加文件、递归添加文件夹、拖入文件/文件夹，或通过命令行传入字体路径（如“打开方式”或把字体拖到程序图标上）。界面为单栏：顶部是转换方向和添加按钮，中间是队列，底部是保存位置和“开始转换”。已有输出策略、并行数（1–32）、外观和语言放在“⋯”菜单中。队列每个任务占一行：状态标记、文件名与所在目录、转换方向与大小（失败时显示错误）；悬停可查看完整路径，并可通过悬停按钮（或对选中项按 Ctrl+R / Delete）打开所在位置或移出队列。
+![浅色主题下的全宽字体队列](assets/screenshots/font-converter-gpui-light-zh.png)
+
+队列默认占满窗口。可选择或拖入字体、文件夹，也可在启动时传入路径。文件夹会递归扫描。添加后，点「添加」选择字体，点旁边的箭头添加文件夹。同一批输出格式相同时，目标格式显示在队列标题旁；混合格式逐行显示转换方向，同名文件额外显示来源目录。
+
+点底栏「保存到」可直接更改转换结果的目录。选择自定义目录后，旁边的还原箭头可恢复为源文件所在目录。齿轮按钮展开转换方向和并行任务，底栏右侧的外观和语言图标可直接切换。已有输出默认跳过；添加文件后，可在队列「⋯ → 已有输出文件时」中选择跳过、报错或覆盖。启用覆盖时，底栏会显示「覆盖同名文件」。转换时底部显示进度与取消按钮，完成后可点失败数筛选文件；输出有共同目录时可直接打开。
+
+[查看深色界面与取消结果](assets/screenshots/font-converter-gpui-dark-zh.png)
 
 默认输出到源文件旁；指定目录时保留各输入文件夹的相对路径，单独添加的文件使用文件名。重复输入去重，输出冲突或覆盖输入均报错，不自动改名。已有输出默认跳过，可明确选择报错或覆盖。不递归进入目录符号链接。
 
@@ -102,7 +109,7 @@ Font Converter 是基于 **Rust + GPUI** 的原生桌面应用，另提供独立
 
 JSON 报告为 `formatVersion: 2`，包含选项、任务、警告、统计、中断和 dry-run 标识。退出码：0 成功（含跳过），1 扫描/转换失败，2 参数错误或无可转换输入，130 用户中断。
 
-需要 Rust stable、Git 子模块和 C/C++ 工具链。Windows 使用 MSVC 和 Windows SDK；macOS 需要 15+ 和 Xcode 命令行工具；Linux 使用 Ubuntu 24.04 构建基线，运行需要 X11/Wayland 和 Vulkan 驱动。真实测试字体及 OFL 许可证已随仓库提供，缺失时测试失败。
+需要 Rust 1.100 或更高版本、Git 子模块和 C/C++ 工具链。Windows 使用 MSVC 和 Windows SDK；macOS 需要 15+ 和 Xcode 命令行工具；Linux 使用 Ubuntu 24.04 构建基线，运行需要 X11/Wayland 和 Vulkan 驱动。真实测试字体及 OFL 许可证已随仓库提供，缺失时测试失败。
 
 桌面启动：`cargo run --locked -p font-converter`。CLI 编译：`cargo build --locked --release -p font-converter-cli`。完整测试：`cargo test --locked --workspace`。CLI 单独构建不会引入 GPUI。
 

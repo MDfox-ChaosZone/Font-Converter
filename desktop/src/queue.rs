@@ -5,22 +5,37 @@ use crate::{
     theme::{ActivePalette, Palette},
     ui,
 };
-use font_converter_engine::{Item, Status};
+use font_converter_engine::{ErrorCode, Item, Status};
 use gpui::{prelude::*, *};
 use std::ops::Range;
 
-pub const ROW_HEIGHT: f32 = 44.;
+pub const ROW_HEIGHT: f32 = 66.;
 
 pub fn status(zh: bool, value: Status) -> &'static str {
     match value {
-        Status::Queued => tr(zh, "Queued", "排队"),
+        Status::Queued => tr(zh, "Waiting", "等待中"),
         Status::Running => tr(zh, "Converting", "转换中"),
-        Status::Succeeded => tr(zh, "Done", "完成"),
-        Status::Skipped => tr(zh, "Skipped", "跳过"),
+        Status::Succeeded => tr(zh, "Done", "已完成"),
+        Status::Skipped => tr(zh, "Skipped", "已跳过"),
         Status::Failed => tr(zh, "Failed", "失败"),
         Status::Cancelled => tr(zh, "Cancelled", "已取消"),
     }
 }
+fn failure_reason(zh: bool, code: ErrorCode) -> &'static str {
+    match code {
+        ErrorCode::InputNotFound => tr(zh, "Source file missing", "找不到源文件"),
+        ErrorCode::InputUnreadable => tr(zh, "Cannot read font", "无法读取字体"),
+        ErrorCode::InvalidFont => tr(zh, "Invalid font data", "字体数据无效"),
+        ErrorCode::UnsupportedFormat => tr(zh, "Unsupported format", "不支持此格式"),
+        ErrorCode::InputTooLarge => tr(zh, "Font is too large", "字体文件过大"),
+        ErrorCode::OutputExists => tr(zh, "Output already exists", "输出文件已存在"),
+        ErrorCode::OutputConflict => tr(zh, "Output path conflict", "输出路径冲突"),
+        ErrorCode::OutputUnwritable => tr(zh, "Cannot write output", "无法写入输出文件"),
+        ErrorCode::ConversionFailed => tr(zh, "Codec error", "编解码失败"),
+        ErrorCode::Cancelled => tr(zh, "Cancelled", "已取消"),
+    }
+}
+
 pub fn size(bytes: u64) -> String {
     if bytes < 1024 {
         format!("{bytes} B")
@@ -49,7 +64,7 @@ fn file_name(item: &Item) -> String {
         .into_owned()
 }
 
-/// 16 px status mark at the start of a row: the only status indicator.
+/// Status is represented by both a mark and a localized label.
 fn mark(value: Status, p: &Palette) -> AnyElement {
     let icon = |icon: Icon, color: Hsla| {
         icon.svg()
@@ -81,11 +96,55 @@ fn mark(value: Status, p: &Palette) -> AnyElement {
     }
 }
 
+const SIZE_WIDTH: f32 = 152.;
+const STATUS_WIDTH: f32 = 130.;
+const COMPACT_STATUS_WIDTH: f32 = 78.;
+
+pub fn header(zh: bool, compact: bool, p: &Palette) -> Div {
+    div()
+        .h(px(31.))
+        .flex_none()
+        .px_4()
+        .flex()
+        .items_center()
+        .gap_3()
+        .border_b_1()
+        .border_color(p.border)
+        .text_xs()
+        .text_color(p.muted)
+        .child(
+            div()
+                .min_w_0()
+                .flex_1()
+                .child(tr(zh, "File name", "文件名")),
+        )
+        .when(!compact, |el| {
+            el.child(div().w(px(SIZE_WIDTH)).child(tr(zh, "Size", "大小")))
+        })
+        .child(
+            div()
+                .w(px(if compact {
+                    COMPACT_STATUS_WIDTH
+                } else {
+                    STATUS_WIDTH
+                }))
+                .child(tr(zh, "Status", "状态")),
+        )
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct RowLayout {
+    pub compact: bool,
+    pub common: bool,
+    pub status: bool,
+    pub dense: bool,
+}
+
 impl Workbench {
     pub(crate) fn render_rows(
         &mut self,
         range: Range<usize>,
-        _: &mut Window,
+        layout: RowLayout,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         #[cfg(test)]
@@ -94,8 +153,17 @@ impl Workbench {
         let p = cx.palette();
         let zh = self.zh();
         let locked = self.batch.is_some();
+        let compact = layout.compact;
+        let status_width = if !layout.status {
+            0.
+        } else if compact {
+            COMPACT_STATUS_WIDTH
+        } else {
+            STATUS_WIDTH
+        };
         range
-            .filter_map(|ix| {
+            .filter_map(|slot| {
+                let ix = self.item_index(slot);
                 let item = self.items.get(ix)?;
                 let selected = self.selected == Some(ix);
                 let formats = format!(
@@ -103,32 +171,42 @@ impl Workbench {
                     item.input_format.extension().to_uppercase(),
                     item.output_format.extension().to_uppercase()
                 );
-                // One muted line on the right: what happens, or what happened.
-                let (detail, detail_color) = match (item.status, item.output_bytes) {
-                    (Status::Failed, _) => (
-                        item.message
-                            .clone()
-                            .unwrap_or_else(|| status(zh, item.status).into()),
-                        p.danger,
-                    ),
-                    (Status::Skipped, _) => (
-                        item.message
-                            .clone()
-                            .unwrap_or_else(|| status(zh, item.status).into()),
-                        p.muted,
-                    ),
-                    (Status::Succeeded, Some(out)) if item.input_bytes > 0 => {
-                        let change = (out as f64 / item.input_bytes as f64 - 1.) * 100.;
-                        (
-                            format!(
-                                "{formats} · {} → {} ({change:+.0}%)",
-                                size(item.input_bytes),
-                                size(out)
-                            ),
-                            p.muted,
-                        )
+                let bytes = match item.output_bytes {
+                    Some(out) if item.status == Status::Succeeded => {
+                        format!("{} → {}", size(item.input_bytes), size(out))
                     }
-                    _ => (format!("{formats} · {}", size(item.input_bytes)), p.muted),
+                    _ => size(item.input_bytes),
+                };
+                let parent = item
+                    .input
+                    .file_name()
+                    .filter(|name| self.duplicate_names.contains(*name))
+                    .and_then(|_| item.input.parent())
+                    .map(path_text);
+                let subtitle = [
+                    (!layout.common).then_some(formats),
+                    parent,
+                    compact.then(|| bytes.clone()),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · ");
+                let color = match item.status {
+                    Status::Failed => p.danger,
+                    Status::Succeeded => p.success,
+                    Status::Running => p.accent,
+                    _ => p.muted,
+                };
+                let reason = match item.status {
+                    Status::Skipped => {
+                        Some(tr(zh, "Output already exists", "输出文件已存在").to_owned())
+                    }
+                    Status::Failed => item
+                        .error_code
+                        .map(|code| failure_reason(zh, code).to_owned())
+                        .or_else(|| item.message.clone()),
+                    _ => None,
                 };
                 let tip = match &item.message {
                     Some(message) => format!("{}\n{message}", path_text(&item.input)),
@@ -146,7 +224,7 @@ impl Workbench {
                         )))
                         .aria_selected(selected)
                         .relative()
-                        .h(px(ROW_HEIGHT))
+                        .h(px(if layout.dense { 48. } else { ROW_HEIGHT }))
                         .w_full()
                         .px_4()
                         .flex()
@@ -162,64 +240,101 @@ impl Workbench {
                         .tooltip(ui::tooltip(tip))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             window.focus(&this.focus, cx);
-                            this.select(ix, cx);
+                            this.select(slot, cx);
                         }))
-                        .child(
-                            div()
-                                .size(px(16.))
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(mark(item.status, &p)),
-                        )
+                        .when(item.status == Status::Running && !selected, |el| {
+                            el.bg(p.accent_soft)
+                        })
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
                                 .flex()
-                                .items_baseline()
+                                .items_center()
                                 .gap_2()
                                 .child(
-                                    div()
-                                        .flex_shrink_0()
-                                        .max_w(relative(0.7))
-                                        .truncate()
-                                        .text_size(px(13.5))
-                                        .child(file_name(item)),
+                                    Icon::FontFile
+                                        .svg()
+                                        .size(px(25.))
+                                        .flex_none()
+                                        .text_color(p.muted),
                                 )
                                 .child(
                                     div()
-                                        .flex_1()
                                         .min_w_0()
-                                        .whitespace_nowrap()
-                                        .overflow_hidden()
-                                        .text_ellipsis_start()
-                                        .text_xs()
-                                        .text_color(p.faint)
-                                        .child(path_text(
-                                            item.input.parent().unwrap_or(&item.input),
-                                        )),
+                                        .flex_1()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(3.))
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .text_size(px(16.))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .child(file_name(item)),
+                                        )
+                                        .when(!subtitle.is_empty(), |el| {
+                                            el.child(
+                                                div()
+                                                    .truncate()
+                                                    .text_size(px(13.))
+                                                    .text_color(p.muted)
+                                                    .child(subtitle),
+                                            )
+                                        }),
                                 ),
                         )
-                        .child(
-                            div()
-                                .flex_none()
-                                .max_w(px(320.))
-                                .truncate()
-                                .text_xs()
-                                .text_color(detail_color)
-                                .group_hover("row", |s| s.invisible())
-                                .child(detail),
-                        )
-                        // Row actions appear over the detail text on hover.
+                        .when(!compact, |el| {
+                            el.child(
+                                div()
+                                    .w(px(SIZE_WIDTH))
+                                    .flex_none()
+                                    .text_size(px(13.5))
+                                    .text_color(p.muted)
+                                    .when(!layout.status, |el| el.text_right())
+                                    .child(bytes),
+                            )
+                        })
+                        .when(layout.status, |el| {
+                            el.child(
+                                div()
+                                    .w(px(status_width))
+                                    .flex_none()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_2()
+                                            .text_color(color)
+                                            .text_size(px(14.))
+                                            .child(mark(item.status, &p))
+                                            .child(status(zh, item.status)),
+                                    )
+                                    .when_some(reason, |el, text| {
+                                        el.child(
+                                            div()
+                                                .truncate()
+                                                .text_xs()
+                                                .text_color(color)
+                                                .child(text),
+                                        )
+                                    }),
+                            )
+                        })
+                        // Hover actions occupy the trailing edge of the name column.
                         .child(
                             div()
                                 .absolute()
                                 .top_0()
                                 .bottom_0()
-                                .right_0()
-                                .pl_4()
+                                .right(px(
+                                    status_width + if compact { 24. } else { SIZE_WIDTH + 36. }
+                                ))
+                                .bg(p.hover)
+                                .pl_1()
                                 .pr_2()
                                 .flex()
                                 .items_center()

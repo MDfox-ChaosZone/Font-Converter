@@ -26,7 +26,6 @@ actions!(
         AddFolder,
         Begin,
         CancelBatch,
-        ClearQueue,
         SelectPrevious,
         SelectNext,
         SelectFirst,
@@ -49,7 +48,7 @@ struct ScrollDrag {
 
 struct Workbench {
     settings: Settings,
-    options: font_converter_engine::Options,
+    output_dir: Option<PathBuf>,
     /// Files and folders the user added; every scan starts from these.
     paths: Vec<PathBuf>,
     /// Inputs removed from the queue individually; filtered out of later scans.
@@ -57,7 +56,11 @@ struct Workbench {
     items: Vec<Item>,
     warnings: Vec<Warning>,
     warnings_open: bool,
-    menu_open: bool,
+    inspector_visible: bool,
+    toolbar_menu: Option<view::ToolbarMenu>,
+    failed_rows: Option<Vec<usize>>,
+    expanded_setting: Option<view::Setting>,
+    duplicate_names: HashSet<std::ffi::OsString>,
     scan: Option<Receiver<Plan>>,
     /// Set when the inputs change while a scan is still running.
     rescan_pending: bool,
@@ -93,19 +96,18 @@ impl Workbench {
                 .unwrap_or(true)
         });
         Self {
-            options: font_converter_engine::Options {
-                jobs: settings.jobs,
-                mode: settings.mode,
-                existing: settings.existing,
-                ..Default::default()
-            },
+            output_dir: None,
             settings,
             paths: vec![],
             excluded: HashSet::new(),
             items: vec![],
             warnings: vec![],
             warnings_open: false,
-            menu_open: false,
+            inspector_visible: false,
+            toolbar_menu: None,
+            failed_rows: None,
+            expanded_setting: None,
+            duplicate_names: HashSet::new(),
             scan: None,
             rescan_pending: false,
             batch: None,
@@ -120,6 +122,27 @@ impl Workbench {
             #[cfg(test)]
             rendered_rows: Default::default(),
             _appearance: appearance,
+        }
+    }
+
+    fn options(&self) -> font_converter_engine::Options {
+        font_converter_engine::Options {
+            mode: self.settings.mode,
+            existing: self.settings.existing,
+            jobs: self.settings.jobs,
+            output_dir: self.output_dir.clone(),
+        }
+    }
+
+    fn index_duplicate_names(&mut self) {
+        self.duplicate_names.clear();
+        let mut seen = HashSet::new();
+        for item in &self.items {
+            if let Some(name) = item.input.file_name()
+                && !seen.insert(name)
+            {
+                self.duplicate_names.insert(name.to_owned());
+            }
         }
     }
 
@@ -208,14 +231,16 @@ impl Workbench {
             return;
         }
         self.selected = None;
+        self.failed_rows = None;
         if self.paths.is_empty() {
             self.items.clear();
+            self.duplicate_names.clear();
             self.warnings.clear();
             cx.notify();
             return;
         }
         let paths = self.paths.clone();
-        let options = self.options.clone();
+        let options = self.options();
         let (tx, rx) = mpsc::channel();
         self.scan = Some(rx);
         std::thread::spawn(move || {
@@ -255,6 +280,10 @@ impl Workbench {
         let item = self.items.remove(index);
         self.excluded.insert(item.input);
         renumber(&mut self.items);
+        self.index_duplicate_names();
+        if self.failed_rows.is_some() {
+            self.failed_rows = self.failure_indices();
+        }
         self.selected = match self.selected {
             Some(s) if s > index => Some(s - 1),
             Some(s) if s == index => None,
@@ -267,6 +296,8 @@ impl Workbench {
         if self.batch.is_some() {
             return;
         }
+        self.toolbar_menu = None;
+        cx.notify();
         let selection = cx.prompt_for_paths(PathPromptOptions {
             files,
             directories: !files,
@@ -303,10 +334,13 @@ impl Workbench {
                 items: self.items.clone(),
                 warnings: vec![],
             },
-            self.options.clone(),
+            self.options(),
             Arc::new(AtomicBool::new(false)),
         ) {
             Ok(batch) => {
+                self.expanded_setting = None;
+                self.toolbar_menu = None;
+                self.failed_rows = None;
                 self.batch = Some(batch);
                 self.ensure_polling(cx);
             }
@@ -336,6 +370,7 @@ impl Workbench {
                         .retain(|item| !self.excluded.contains(&item.input));
                     renumber(&mut plan.items);
                     self.items = plan.items;
+                    self.index_duplicate_names();
                     self.warnings = plan.warnings;
                     self.scan = None;
                     changed = true;
@@ -378,14 +413,7 @@ impl Workbench {
                     Ok(_) => {}
                     Err(mpsc::TryRecvError::Empty) => break,
                     Err(mpsc::TryRecvError::Disconnected) => {
-                        for item in &mut self.items {
-                            if matches!(item.status, Status::Queued | Status::Running) {
-                                item.fail(font_converter_engine::Error::new(
-                                    font_converter_engine::ErrorCode::ConversionFailed,
-                                    "Conversion worker stopped unexpectedly",
-                                ));
-                            }
-                        }
+                        font_converter_engine::fail_unfinished_items(&mut self.items);
                         self.notice = Some(
                             tr(
                                 self.zh(),
@@ -412,17 +440,51 @@ impl Workbench {
         }
     }
 
-    fn select(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.items.is_empty() {
+    fn failure_indices(&self) -> Option<Vec<usize>> {
+        let indices: Vec<_> = self
+            .items
+            .iter()
+            .enumerate()
+            .filter_map(|(ix, item)| (item.status == Status::Failed).then_some(ix))
+            .collect();
+        (!indices.is_empty()).then_some(indices)
+    }
+
+    fn toggle_failures(&mut self, cx: &mut Context<Self>) {
+        self.failed_rows = if self.failed_rows.is_some() {
+            None
+        } else {
+            self.failure_indices()
+        };
+        self.selected = None;
+        self.list.scroll_to_item(0, ScrollStrategy::Top);
+        cx.notify();
+    }
+
+    fn visible_count(&self) -> usize {
+        self.failed_rows.as_ref().map_or(self.items.len(), Vec::len)
+    }
+
+    fn item_index(&self, slot: usize) -> usize {
+        self.failed_rows.as_ref().map_or(slot, |rows| rows[slot])
+    }
+
+    fn select(&mut self, slot: usize, cx: &mut Context<Self>) {
+        let count = self.visible_count();
+        if count == 0 {
             return;
         }
-        let index = index.min(self.items.len() - 1);
-        self.selected = Some(index);
-        self.list.scroll_to_item(index, ScrollStrategy::Nearest);
+        let slot = slot.min(count - 1);
+        self.selected = Some(self.item_index(slot));
+        self.list.scroll_to_item(slot, ScrollStrategy::Nearest);
         cx.notify();
     }
     fn step_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let next = match self.selected {
+        let selected = self.selected.and_then(|ix| match &self.failed_rows {
+            Some(rows) => rows.binary_search(&ix).ok(),
+            None => Some(ix),
+        });
+        let next = match selected {
             Some(current) => current.saturating_add_signed(delta),
             None if delta < 0 => usize::MAX,
             None => 0,
@@ -441,19 +503,17 @@ impl Workbench {
     }
 
     fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
-        if self.batch.is_some() || self.options.mode == mode {
+        if self.batch.is_some() || self.settings.mode == mode {
             return;
         }
-        self.options.mode = mode;
         self.settings.mode = mode;
         self.persist();
         self.rescan(cx);
     }
     fn set_existing(&mut self, existing: Existing, cx: &mut Context<Self>) {
-        if self.batch.is_some() || self.options.existing == existing {
+        if self.batch.is_some() || self.settings.existing == existing {
             return;
         }
-        self.options.existing = existing;
         self.settings.existing = existing;
         self.persist();
         self.rescan(cx);
@@ -462,16 +522,15 @@ impl Workbench {
         if self.batch.is_some() || !(1..=32).contains(&jobs) {
             return;
         }
-        self.options.jobs = jobs;
         self.settings.jobs = jobs;
         self.persist();
         cx.notify();
     }
     fn set_output(&mut self, dir: Option<PathBuf>, cx: &mut Context<Self>) {
-        if self.batch.is_some() {
+        if self.batch.is_some() || self.output_dir == dir {
             return;
         }
-        self.options.output_dir = dir;
+        self.output_dir = dir;
         self.rescan(cx);
     }
     fn set_theme(&mut self, value: &'static str, window: &mut Window, cx: &mut Context<Self>) {
@@ -523,7 +582,7 @@ fn main() {
         .run(|cx| {
             cx.set_app_identity("io.github.mdfox-chaoszone.fontconverter", "Font Converter");
             bind_keys(cx);
-            let bounds = Bounds::centered(None, size(px(920.), px(620.)), cx);
+            let bounds = Bounds::centered(None, size(px(1000.), px(660.)), cx);
             let window = cx
                 .open_window(
                     WindowOptions {
@@ -624,7 +683,7 @@ mod tests {
             });
         });
         view.update(cx, |this, cx| {
-            let mode = this.options.mode;
+            let mode = this.settings.mode;
             this.set_mode(
                 if mode == Mode::Encode {
                     Mode::Decode
@@ -633,7 +692,7 @@ mod tests {
                 },
                 cx,
             );
-            assert_eq!(this.options.mode, mode);
+            assert_eq!(this.settings.mode, mode);
             this.add(vec![PathBuf::from("ignored")], cx);
             assert!(this.paths.is_empty());
             this.remove(0, cx);
@@ -661,9 +720,16 @@ mod tests {
         let (view, cx) = cx.add_window_view(Workbench::new);
         view.update(cx, |this, cx| {
             this.items = (0..4).map(row).collect();
+            this.items[0].input = PathBuf::from("first/font1.ttf");
+            this.index_duplicate_names();
+            assert!(
+                this.duplicate_names
+                    .contains(std::ffi::OsStr::new("font1.ttf"))
+            );
             this.selected = Some(3);
             this.remove(1, cx);
             assert_eq!(this.items.len(), 3);
+            assert!(this.duplicate_names.is_empty());
             assert!(
                 this.items
                     .iter()
@@ -674,6 +740,29 @@ mod tests {
             assert!(this.excluded.contains(&PathBuf::from("font1.ttf")));
         });
     }
+    #[gpui::test]
+    fn failed_filter_preserves_queue_indices_for_navigation_and_removal(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(Workbench::new);
+        view.update(cx, |this, cx| {
+            assert!(!this.inspector_visible);
+            this.items = (0..5).map(row).collect();
+            this.items[1].status = Status::Failed;
+            this.items[4].status = Status::Failed;
+            this.toggle_failures(cx);
+            assert_eq!(this.visible_count(), 2);
+            this.step_selection(1, cx);
+            assert_eq!(this.selected, Some(1));
+            this.step_selection(1, cx);
+            assert_eq!(this.selected, Some(4));
+            this.remove(1, cx);
+            assert_eq!(this.item_index(0), 3);
+            assert_eq!(this.selected, Some(3));
+            this.remove(3, cx);
+            assert!(this.failed_rows.is_none());
+            assert_eq!(this.visible_count(), 3);
+        });
+    }
+
     #[gpui::test]
     fn ten_thousand_rows_render_lazily_and_keyboard_moves_selection(cx: &mut TestAppContext) {
         cx.update(bind_keys);

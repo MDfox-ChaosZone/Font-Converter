@@ -19,7 +19,7 @@ fn main() {
     assert!(
         woff.join("include/woff2/encode.h").exists()
             && brotli.join("c/include/brotli/encode.h").exists(),
-        "Run git submodule update --init --recursive"
+        "Run git submodule update --init"
     );
     let mut codec = cc::Build::new();
     codec

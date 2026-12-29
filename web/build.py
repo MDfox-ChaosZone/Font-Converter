@@ -19,8 +19,7 @@ def build_codec(sdk):
     brotli = ROOT / "vendor/brotli/c"
     obj = TARGET / "codec"
     obj.mkdir(parents=True, exist_ok=True)
-    dest = DIST / "shared"
-    dest.mkdir(parents=True, exist_ok=True)
+    DIST.mkdir(exist_ok=True)
     sources = [ROOT / "engine/native/codec.cc"]
     sources.extend(
         woff / "src" / (name + ".cc")
@@ -64,11 +63,11 @@ def build_codec(sdk):
             sdk / "bin/clang++",
             "-mexec-model=reactor",
             "-Wl,--strip-all",
-            "-Wl,--export=malloc,--export=free,--export=fc_capacity,--export=fc_convert",
+            "-Wl,--export=malloc,--export=fc_capacity,--export=fc_convert",
             "-Wl,--max-memory=536870912",
             *objects,
             "-o",
-            dest / "codec.wasm",
+            DIST / "codec.wasm",
         ],
         check=True,
     )
@@ -96,13 +95,13 @@ def build_ui(sdk, bindgen):
             "web",
             "--no-typescript",
             "--out-dir",
-            DIST / "gpui",
+            DIST,
             "--out-name",
             "gpui",
         ],
         check=True,
     )
-    subprocess.run([sdk / "bin/llvm-strip", "--strip-all", DIST / "gpui/gpui_bg.wasm"], check=True)
+    subprocess.run([sdk / "bin/llvm-strip", "--strip-all", DIST / "gpui_bg.wasm"], check=True)
 
 
 if __name__ == "__main__":
@@ -111,25 +110,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--bindgen", default="wasm-bindgen", help="wasm-bindgen CLI executable"
     )
-    parser.add_argument("--codec-only", action="store_true")
     args = parser.parse_args()
     sdk = args.sdk.resolve()
     build_codec(sdk)
-    if not args.codec_only:
-        for name in ("gpui", "shared"):
-            (DIST / name).mkdir(parents=True, exist_ok=True)
-        build_ui(sdk, args.bindgen)
-        for name in ("gpui", "shared"):
-            for source in (WEB / name).glob("*"):
-                if source.suffix in (".html", ".js", ".css"):
-                    shutil.copy2(source, DIST / name)
-        shutil.copy2(WEB / "index.html", DIST / "index.html")
-        for package in ("woff2", "brotli"):
-            shutil.copy2(
-                ROOT / "vendor" / package / "LICENSE",
-                DIST / "shared" / (package + "-LICENSE.txt"),
-            )
-        shutil.copy2(ROOT / "tests/fixtures/SourceCodePro-LICENSE.txt", DIST / "gpui")
-
-        shutil.copy2(ROOT / "LICENSE", DIST / "LICENSE.txt")
-        shutil.copy2(ROOT / "licenses/GPUI-APACHE-2.0.txt", DIST / "Apache-2.0.txt")
+    build_ui(sdk, args.bindgen)
+    for name in ("index.html", "page.css", "browser.js", "worker.js"):
+        shutil.copy2(WEB / name, DIST / name)
+    for package in ("woff2", "brotli"):
+        shutil.copy2(ROOT / "vendor" / package / "LICENSE", DIST / (package + "-LICENSE.txt"))
+    shutil.copy2(ROOT / "tests/fixtures/SourceCodePro-LICENSE.txt", DIST)
+    shutil.copy2(ROOT / "LICENSE", DIST / "LICENSE.txt")
+    shutil.copy2(ROOT / "licenses/GPUI-APACHE-2.0.txt", DIST / "Apache-2.0.txt")

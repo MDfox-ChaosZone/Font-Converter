@@ -1,6 +1,4 @@
 import json, os, re, subprocess as sp, sys, time
-from pathlib import Path
-sys.path.insert(0,str(Path(__file__).parent))
 import verify
 
 def command(*args):
@@ -26,11 +24,11 @@ def cursor(action,*args):
 def click(proc,wid):
     r=surface(proc)
     cursor("set",r["x"]+r["width"]-65,r["y"]+r["height"]-32)
-    cursor("press","button1");time.sleep(.1);cursor("release","button1")
+    cursor("press");time.sleep(.1);cursor("release")
 def drag(proc,wid,paths):
     src=sp.Popen(["/usr/bin/python3","qa/linux_drag.py",*paths])
     try:
-        r=verify.wait(lambda:surface(src),10,"Wayland GTK drag source")
+        verify.wait(lambda:surface(src),10,"Wayland GTK drag source")
         time.sleep(.8)
         r=surface(src)
         t=surface(proc)
@@ -38,11 +36,11 @@ def drag(proc,wid,paths):
         start=(r["x"]+r["width"]//2,r["y"]+r["height"]//2)
         end=(t["x"]+t["width"]//2,t["y"]+t["height"]//2)
         cursor("set",*start)
-        cursor("press","button1")
+        cursor("press")
         for step in range(1,31):
             cursor("set",*[a+(b-a)*step//30 for a,b in zip(start,end)])
             time.sleep(.04)
-        time.sleep(.4);cursor("release","button1");time.sleep(.5)
+        time.sleep(.4);cursor("release");time.sleep(.5)
     finally:
         src.terminate();src.wait(timeout=5)
 

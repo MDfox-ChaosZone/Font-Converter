@@ -127,6 +127,17 @@ impl Item {
         self.message = Some(error.message);
     }
 }
+pub fn fail_unfinished_items(items: &mut [Item]) {
+    for item in items {
+        if matches!(item.status, Status::Queued | Status::Running) {
+            item.fail(Error::new(
+                ErrorCode::ConversionFailed,
+                "Conversion worker stopped unexpectedly",
+            ));
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Warning {

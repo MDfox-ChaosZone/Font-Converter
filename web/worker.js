@@ -12,6 +12,14 @@ self.onmessage = async ({ data: file }) => {
     }
     const extension = decode ? (tag(4) === "OTTO" ? "otf" : "ttf") : "woff2";
     const wasi = {
+      clock_time_get(clockId, _precision, output) {
+        let nanos;
+        if (clockId === 0) nanos = BigInt(Date.now()) * 1_000_000n;
+        else if (clockId === 1) nanos = BigInt(Math.trunc(performance.now() * 1_000_000));
+        else return 58; // WASI ENOTSUP for CPU-time clocks.
+        new DataView(instance.exports.memory.buffer).setBigUint64(output, nanos, true);
+        return 0;
+      },
       fd_write: () => 8, fd_close: () => 8, fd_seek: () => 8, // WASI EBADF: no open descriptors
       proc_exit: () => { throw new Error("Codec stopped while reading this font"); },
     };

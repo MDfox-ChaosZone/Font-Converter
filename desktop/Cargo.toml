@@ -7,8 +7,8 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
-gpui = { package = "gpui-pre", version = "=0.3.12" }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.12", features = [
+gpui = { package = "gpui-pre", version = "=0.3.13" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.13", features = [
     "font-kit",
     "x11",
     "wayland",
@@ -25,8 +25,4 @@ tempfile = "3"
 winresource = "0.1"
 
 [dev-dependencies]
-gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }
-
-[[bin]]
-name = "font-converter"
-path = "src/main.rs"
+gpui = { package = "gpui-pre", version = "=0.3.13", features = ["test-support"] }

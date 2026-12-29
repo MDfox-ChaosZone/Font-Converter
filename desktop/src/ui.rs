@@ -20,6 +20,7 @@ pub struct Button {
     icon: Option<Icon>,
     variant: Variant,
     small: bool,
+    wide: bool,
     disabled: bool,
     tooltip: Option<SharedString>,
     aria: Option<SharedString>,
@@ -34,6 +35,7 @@ impl Button {
             icon: None,
             variant: Variant::Secondary,
             small: false,
+            wide: false,
             disabled: false,
             tooltip: None,
             aria: None,
@@ -48,12 +50,20 @@ impl Button {
         self.icon = Some(icon);
         self
     }
+    pub fn secondary(mut self) -> Self {
+        self.variant = Variant::Secondary;
+        self
+    }
     pub fn primary(mut self) -> Self {
         self.variant = Variant::Primary;
         self
     }
     pub fn ghost(mut self) -> Self {
         self.variant = Variant::Ghost;
+        self
+    }
+    pub fn wide(mut self) -> Self {
+        self.wide = true;
         self
     }
     pub fn small(mut self) -> Self {
@@ -103,7 +113,8 @@ impl RenderOnce for Button {
             .role(Role::Button)
             .when_some(name, |el, name| el.aria_label(name))
             .when(!self.disabled, |el| el.focusable().tab_stop(true))
-            .h(height)
+            .h(if self.wide { px(38.) } else { height })
+            .when(self.wide, |el| el.w_full())
             .flex_none()
             .when(self.label.is_some(), |el| {
                 el.px(px(if self.small { 10. } else { 14. }))
@@ -122,7 +133,6 @@ impl RenderOnce for Button {
             .font_weight(FontWeight::MEDIUM)
             .whitespace_nowrap()
             .focus_visible(move |s| s.border_color(p.accent).border_2())
-            .when(self.variant == Variant::Secondary, |el| el.shadow_xs())
             .when_else(
                 self.disabled,
                 |el| el.opacity(0.45),
@@ -168,79 +178,4 @@ pub fn tooltip(
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let text = text.into();
     move |_, cx| cx.new(|_| Tooltip(text.clone())).into()
-}
-
-/// A row of mutually exclusive options; replaces drop-down menus for short
-/// choices, so every option stays visible and one click away.
-pub fn segmented<T: Copy + PartialEq + 'static>(
-    id: &'static str,
-    label: &'static str,
-    options: Vec<(T, SharedString)>,
-    value: T,
-    disabled: bool,
-    on_select: impl Fn(T, &mut Window, &mut App) + 'static,
-    cx: &App,
-) -> impl IntoElement {
-    let p = cx.palette();
-    let on_select = Rc::new(on_select);
-    div()
-        .id(id)
-        .role(Role::RadioGroup)
-        .aria_label(label)
-        .flex()
-        .w_full()
-        .p(px(3.))
-        .gap(px(2.))
-        .rounded(px(9.))
-        .bg(p.subtle)
-        .border_1()
-        .border_color(p.border)
-        .when(disabled, |el| el.opacity(0.5))
-        .children(
-            options
-                .into_iter()
-                .enumerate()
-                .map(|(index, (option, text))| {
-                    let selected = option == value;
-                    let on_select = on_select.clone();
-                    div()
-                        .id((id, index))
-                        .role(Role::RadioButton)
-                        .aria_label(text.clone())
-                        .aria_toggled(if selected {
-                            Toggled::True
-                        } else {
-                            Toggled::False
-                        })
-                        .flex_1()
-                        .min_w_0()
-                        .h(px(28.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(7.))
-                        .text_size(px(12.5))
-                        .whitespace_nowrap()
-                        .overflow_hidden()
-                        .focus_visible(move |s| s.border_1().border_color(p.accent))
-                        .when_else(
-                            selected,
-                            |el| {
-                                el.bg(p.raised)
-                                    .text_color(p.text)
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .shadow_xs()
-                            },
-                            |el| el.text_color(p.muted),
-                        )
-                        .when(!disabled && !selected, |el| {
-                            el.focusable()
-                                .tab_stop(true)
-                                .cursor_pointer()
-                                .hover(move |s| s.text_color(p.text))
-                                .on_click(move |_, window, cx| on_select(option, window, cx))
-                        })
-                        .child(text)
-                }),
-        )
 }

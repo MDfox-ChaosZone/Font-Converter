@@ -754,7 +754,7 @@ Source: https://github.com/RustCrypto/traits
 LICENSE-APACHE: a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5
 LICENSE-MIT: 3521672491a3479422d5fe1aca6645dd2984090f85da6e5205abfb18fb7a6897
 
-ctor 1.0.13
+ctor 1.0.14
 License: Apache-2.0 OR MIT
 Source: https://github.com/mmastrac/linktime
 LICENSE-APACHE: a8ad31b1c3f40dca5a84119351b8fa8ddc868edd77fad8a8ebf6d8f2d16fa4ae
@@ -1010,11 +1010,6 @@ Source: https://github.com/notriddle/rust-float-ord
 LICENSE-APACHE: c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08
 LICENSE-MIT: 0a371b88c0f6a8766cddb6cd7b7dbe37c6645570888fb2b8619b16fd5983e884
 
-float_next_after 1.0.0
-License: MIT
-Source: https://gitlab.com/bronsonbdevost/next_afterf
-LICENSE: 0604d5817110dacc5c7d9b7de6b58b962794603d4823c357157bd5dec4198bc5
-
 flume 0.12.0
 License: Apache-2.0/MIT
 Source: https://github.com/zesterer/flume
@@ -1213,107 +1208,107 @@ Source: https://github.com/Traverse-Research/gpu-allocator
 LICENSE-APACHE: 0178e21322b0e88aa3aeb3146f6a9611bc1f8df6d98bdfb34be28b9dd56a8107
 LICENSE-MIT: ad41be6cc6538b29b9346648f41432b5e460bad6be073b5eeaa41320ea2921dc
 
-gpui-pre 0.3.12
+gpui-pre 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-apple 0.3.12
+gpui-pre-apple 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-bench-metrics 0.3.12
+gpui-pre-bench-metrics 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-collections 0.3.12
+gpui-pre-collections 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-derive-refineable 0.3.12
+gpui-pre-derive-refineable 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-http-client 0.3.12
+gpui-pre-http-client 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-ios 0.3.12
+gpui-pre-ios 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-linux 0.3.12
+gpui-pre-linux 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-macos 0.3.12
+gpui-pre-macos 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-macros 0.3.12
+gpui-pre-macros 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-platform 0.3.12
+gpui-pre-platform 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-refineable 0.3.12
+gpui-pre-refineable 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-scheduler 0.3.12
+gpui-pre-scheduler 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-shared-string 0.3.12
+gpui-pre-shared-string 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-sum-tree 0.3.12
+gpui-pre-sum-tree 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-util 0.3.12
+gpui-pre-util 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-web 0.3.12
+gpui-pre-web 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-wgpu 0.3.12
+gpui-pre-wgpu 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-windows 0.3.12
+gpui-pre-windows 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-ztracing 0.3.12
+gpui-pre-ztracing 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
 
-gpui-pre-ztracing-macro 0.3.12
+gpui-pre-ztracing-macro 0.3.13
 License: Apache-2.0
 Source: https://github.com/zed-industries/zed
 LICENSE-APACHE: 752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a
@@ -1655,7 +1650,7 @@ Source: https://github.com/linebender/raw_resource_handle
 LICENSE-APACHE: a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9
 LICENSE-MIT: 508a77d2e7b51d98adeed32648ad124b7b30241a8e70b2e72c99f92d8e5874d1
 
-link-section 0.19.3
+link-section 0.19.4
 License: Apache-2.0 OR MIT
 Source: https://github.com/mmastrac/linktime
 LICENSE-APACHE: a8ad31b1c3f40dca5a84119351b8fa8ddc868edd77fad8a8ebf6d8f2d16fa4ae
@@ -1702,27 +1697,12 @@ License: MIT
 Source: https://gitlab.com/kornelski/loop9.git
 LICENSE: af8a1cdcbe552c0378784bdb3e2d427bdfd6fca5d3af58df875c5cafa7c5a58b
 
-lyon 1.0.19
-License: MIT OR Apache-2.0
-Source: https://github.com/nical/lyon
-
-
-lyon_algorithms 1.0.22
-License: MIT OR Apache-2.0
-Source: https://github.com/nical/lyon
-
-
 lyon_geom 1.0.20
 License: MIT OR Apache-2.0
 Source: https://github.com/nical/lyon
 
 
 lyon_path 1.0.19
-License: MIT OR Apache-2.0
-Source: https://github.com/nical/lyon
-
-
-lyon_tessellation 1.0.23
 License: MIT OR Apache-2.0
 Source: https://github.com/nical/lyon
 
@@ -2418,7 +2398,7 @@ License: MIT OR Apache-2.0 OR LGPL-2.1-or-later
 Source: https://github.com/r-efi/r-efi
 
 
-rand 0.10.3
+rand 0.10.4
 License: MIT OR Apache-2.0
 Source: https://github.com/rust-random/rand
 LICENSE-APACHE: 35242e7a83f69875e6edeff02291e688c97caafe2f8902e4e19b49d3e78b4cab
@@ -5149,32 +5129,6 @@ limitations under the License.
 
 License text SHA256: 058f01fe181608d027fcde7e528fc03ea3cf90f30903c407644b0a9bbc54f500
 Copyright (c) 2015 The quick-error Developers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-
-License text SHA256: 0604d5817110dacc5c7d9b7de6b58b962794603d4823c357157bd5dec4198bc5
-MIT License
-
-Copyright (c) 2020 Scripta Qumranica Electronica
-
-Created by Bronson Brown-deVost
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -22859,11 +22813,8 @@ gl_generator 0.14.0
 harfrust 0.5.2
 jni-sys-macros 0.4.1
 khronos_api 3.1.0
-lyon 1.0.19
-lyon_algorithms 1.0.22
 lyon_geom 1.0.20
 lyon_path 1.0.19
-lyon_tessellation 1.0.23
 mac-notification-sys 0.6.15
 malloc_buf 0.0.6
 ndk-sys 0.6.0+11769913

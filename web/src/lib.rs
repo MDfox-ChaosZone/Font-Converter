@@ -1,9 +1,10 @@
 use gpui::{prelude::*, *};
-use std::time::Duration;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(js_namespace = fontConverter)]
 extern "C" {
+    #[wasm_bindgen(js_name = onStateChange)]
+    fn on_state_change(callback: JsValue);
     fn choose();
     fn pending() -> bool;
     fn ready() -> bool;
@@ -30,7 +31,7 @@ fn control(label: &'static str, enabled: bool) -> Stateful<Div> {
 }
 
 impl Render for Converter {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
             .bg(rgb(0xf7f8fa))
@@ -47,29 +48,8 @@ impl Render for Converter {
                     .flex()
                     .gap(px(8.))
                     .child(
-                        control("Choose font", !pending()).when(!pending(), |button| {
-                            button.on_click(cx.listener(|_, _, _, cx| {
-                                choose();
-                                cx.notify();
-                                cx.spawn(async move |view, cx| {
-                                    let mut last = status();
-                                    while pending() {
-                                        cx.background_executor()
-                                            .timer(Duration::from_millis(50))
-                                            .await;
-                                        let message = status();
-                                        if message != last {
-                                            last = message;
-                                            if view.update(cx, |_, cx| cx.notify()).is_err() {
-                                                return;
-                                            }
-                                        }
-                                    }
-                                    let _ = view.update(cx, |_, cx| cx.notify());
-                                })
-                                .detach();
-                            }))
-                        }),
+                        control("Choose font", !pending())
+                            .when(!pending(), |button| button.on_click(|_, _, _| choose())),
                     )
                     .child(
                         control("Download", ready() && !pending())
@@ -88,12 +68,22 @@ pub fn start() {
     gpui_platform::single_threaded_web().run(|cx| {
         cx.text_system()
             .add_fonts(vec![
-                include_bytes!("../../../tests/fixtures/SourceCodePro-Regular.otf")
+                include_bytes!("../../tests/fixtures/SourceCodePro-Regular.otf")
                     .as_slice()
                     .into(),
             ])
             .expect("bundled font");
-        cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Converter))
-            .expect("browser window");
+        cx.open_window(WindowOptions::default(), |_, cx| {
+            cx.new(|cx: &mut Context<Converter>| {
+                let view = cx.weak_entity();
+                let mut app = cx.to_async();
+                let refresh = Closure::<dyn FnMut()>::new(move || {
+                    let _ = view.update(&mut app, |_, cx| cx.notify());
+                });
+                on_state_change(refresh.into_js_value());
+                Converter
+            })
+        })
+        .expect("browser window");
     });
 }

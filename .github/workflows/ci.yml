@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy,rustfmt
@@ -39,8 +39,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan-dev
       - run: cargo fmt --all -- --check
-      - run: cargo test --locked -p font-converter-engine -p font-converter-cli
-      - run: cargo test --locked -p font-converter --bin font-converter
+      - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo build --locked --release --target ${{ matrix.target }}
       - name: Check CLI report

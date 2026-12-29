@@ -8,9 +8,7 @@ pub struct Settings {
     pub language: String,
     pub theme: String,
     pub jobs: usize,
-    #[serde(default)]
     pub mode: Mode,
-    #[serde(default)]
     pub existing: Existing,
 }
 impl Default for Settings {
@@ -112,15 +110,10 @@ mod tests {
         assert!(Settings::read(&path).1.is_some());
         fs::write(
             &path,
-            br#"{"version":1,"language":"en","theme":"light","jobs":4,"columns":[1,2,3,4,5]}"#,
+            br#"{"version":1,"language":"en","theme":"light","jobs":4}"#,
         )
         .unwrap();
-        let (legacy, notice) = Settings::read(&path);
-        assert!(
-            notice.is_none(),
-            "settings from the previous layout still load"
-        );
-        assert_eq!((legacy.jobs, legacy.mode), (4, Mode::Auto));
+        assert!(Settings::read(&path).1.is_some());
         let valid = Settings {
             jobs: 32,
             mode: Mode::Decode,

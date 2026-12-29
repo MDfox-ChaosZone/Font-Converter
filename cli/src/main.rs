@@ -102,18 +102,7 @@ fn run(args: Args) -> i32 {
                     }
                 }
                 if !finished {
-                    for item in &mut plan.items {
-                        if matches!(
-                            item.status,
-                            font_converter_engine::Status::Queued
-                                | font_converter_engine::Status::Running
-                        ) {
-                            item.fail(font_converter_engine::Error::new(
-                                font_converter_engine::ErrorCode::ConversionFailed,
-                                "Conversion worker stopped unexpectedly",
-                            ));
-                        }
-                    }
+                    font_converter_engine::fail_unfinished_items(&mut plan.items);
                 }
             }
             Err(error) => {
