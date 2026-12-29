@@ -115,7 +115,11 @@ def main():
             else:
                 linux_packages(stage, dist, gui, base, version, target)
     outputs = [f for f in dist.iterdir() if f.is_file() and f.name != 'SHA256SUMS' and f.name != 'build.json']
-    (dist / 'SHA256SUMS').write_text(''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n' for f in sorted(outputs)), encoding='utf-8')
+    (dist / 'SHA256SUMS').write_text(
+        ''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n' for f in sorted(outputs)),
+        encoding='utf-8',
+        newline='\n',
+    )
     revision = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     (dist / 'build.json').write_text(json.dumps({'version': version,'target': target,'revision': revision,'workingTreeDirty': bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT))},indent=2),encoding='utf-8')
     print(dist)

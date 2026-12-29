@@ -3,7 +3,7 @@ on:
   push:
     tags: ['v*']
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     strategy:
@@ -45,8 +45,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev rpm
           ARCH=x86_64
-          if [[ '${{ matrix.target }}' == aarch64* ]]; then ARCH=aarch64; fi
+          SHA=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          if [[ '${{ matrix.target }}' == aarch64* ]]; then
+            ARCH=aarch64
+            SHA=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+          fi
           curl --fail --location "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage" -o "$RUNNER_TEMP/appimagetool"
+          echo "$SHA  $RUNNER_TEMP/appimagetool" | sha256sum --check
           chmod +x "$RUNNER_TEMP/appimagetool"
           echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
       - run: cargo test --locked --workspace
@@ -65,13 +70,76 @@ jobs:
         with:
           name: ${{ matrix.target }}
           path: dist/${{ matrix.target }}/*
+          if-no-files-found: error
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web
+      - name: Install WASI SDK and wasm-bindgen
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fLsS --retry 3 https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz -o wasi.tar.gz
+          curl -fLsS --retry 3 https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz -o bindgen.tar.gz
+          echo "b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4  wasi.tar.gz" | sha256sum --check
+          echo "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862  bindgen.tar.gz" | sha256sum --check
+          mkdir wasi bindgen
+          tar xzf wasi.tar.gz -C wasi --strip-components=1
+          tar xzf bindgen.tar.gz -C bindgen --strip-components=1
+          echo "$RUNNER_TEMP/bindgen" >> "$GITHUB_PATH"
+      - name: Build standalone HTML and static site
+        run: |
+          python3 -B web/build.py --sdk "$RUNNER_TEMP/wasi"
+          python3 -B web/package_web.py
+          python3 -m zipfile -t dist/*-web.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: |
+            dist/*-web.zip
+            dist/*-offline.html
+          if-no-files-found: error
   draft:
-    needs: build
+    needs: [build, web]
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
+      - name: Verify packages and assemble unique release names
+        run: |
+          set -euo pipefail
+          mkdir publish
+          for dir in artifacts/*; do
+            if [[ "$dir" != artifacts/web ]]; then
+              (cd "$dir" && sha256sum --check SHA256SUMS)
+              jq -e --arg rev "$GITHUB_SHA" '.revision == $rev' "$dir/build.json"
+            fi
+            for file in "$dir"/*; do
+              name=$(basename "$file")
+              case "$name" in
+                SHA256SUMS|build.json) continue ;;
+                font-converter.exe)
+                  arch=x64
+                  if [[ "$dir" == artifacts/aarch64-* ]]; then arch=arm64; fi
+                  name="font-converter-${GITHUB_REF_NAME#v}-windows-$arch.exe"
+                  ;;
+              esac
+              test -s "$file"
+              test ! -e "publish/$name"
+              cp "$file" "publish/$name"
+            done
+          done
+          (cd publish && sha256sum * > SHA256SUMS)
       - name: Create or update draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -83,4 +151,4 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --draft --title "Font Converter $TAG" --notes "Font Converter with CPUI. See README for platforms and CLI usage."
           fi
-          find artifacts -type f ! -name SHA256SUMS ! -name build.json -print0 | xargs -0 gh release upload "$TAG" --clobber
+          gh release upload "$TAG" publish/* --clobber
