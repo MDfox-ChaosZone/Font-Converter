@@ -1,5 +1,7 @@
 // All font bytes stay in this worker. Each job owns a fresh codec instance.
-self.onmessage = async ({ data: file }) => {
+self.onmessage = async ({ data }) => {
+  // The original web client passes a File directly. 3.0 also supplies a shared compiled module.
+  const file = data.file ?? data;
   try {
     const maxInput = 256 * 1024 * 1024;
     if (file.size > maxInput) throw new Error("Input exceeds 256 MiB");
@@ -23,8 +25,10 @@ self.onmessage = async ({ data: file }) => {
       fd_write: () => 8, fd_close: () => 8, fd_seek: () => 8, // WASI EBADF: no open descriptors
       proc_exit: () => { throw new Error("Codec stopped while reading this font"); },
     };
-    const { instance } = await WebAssembly.instantiateStreaming(
-      fetch(new URL("./codec.wasm", self.location.href)), { wasi_snapshot_preview1: wasi });
+    const imports = { wasi_snapshot_preview1: wasi };
+    const instance = data.module
+      ? await WebAssembly.instantiate(data.module, imports)
+      : (await WebAssembly.instantiateStreaming(fetch(new URL("./codec.wasm", self.location.href)), imports)).instance;
     const codec = instance.exports;
     codec._initialize();
     const allocate = size => {
