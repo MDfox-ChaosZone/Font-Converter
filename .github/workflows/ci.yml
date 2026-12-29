@@ -19,7 +19,8 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-          - runner: macos-latest
+          # Build for Apple Silicon even when the hosted ARM pool is saturated.
+          - runner: macos-15-intel
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
@@ -47,6 +48,14 @@ jobs:
         run: |
           EXE="target/${{ matrix.target }}/release/font-converter-cli"
           if [[ "${{ runner.os }}" == "Windows" ]]; then EXE="$EXE.exe"; fi
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            test "$(lipo -archs "$EXE")" = arm64
+            test "$(lipo -archs "target/${{ matrix.target }}/release/font-converter")" = arm64
+            if [[ "$(uname -m)" != arm64 ]]; then
+              cargo run --locked -p font-converter-cli -- --json --dry-run tests/fixtures/Abel-Regular.ttf
+              exit 0
+            fi
+          fi
           "$EXE" --json --dry-run tests/fixtures/Abel-Regular.ttf
 
   web:

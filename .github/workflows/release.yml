@@ -18,7 +18,7 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-          - runner: macos-latest
+          - runner: macos-15-intel
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
@@ -58,6 +58,16 @@ jobs:
       - run: cargo build --locked --release --target ${{ matrix.target }}
       - name: Package native artifacts
         run: python packaging/package.py --target ${{ matrix.target }} --skip-build
+      - name: Verify Apple Silicon packages
+        if: runner.os == 'macOS'
+        run: |
+          cd "dist/${{ matrix.target }}"
+          hdiutil verify ./*.dmg
+          ditto -x -k ./*-app.zip "$RUNNER_TEMP/app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/app/Font Converter.app"
+          test "$(lipo -archs "$RUNNER_TEMP/app/Font Converter.app/Contents/MacOS/font-converter")" = arm64
+          tar -xzf ./*-cli.tar.gz -C "$RUNNER_TEMP"
+          test "$(lipo -archs "$RUNNER_TEMP/font-converter-cli/font-converter-cli")" = arm64
       - name: Verify packaged Windows CLI
         if: runner.os == 'Windows'
         shell: pwsh
