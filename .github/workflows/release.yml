@@ -38,6 +38,9 @@ jobs:
         shell: bash
         run: |
           python -c 'import os,tomllib; v=tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"]; assert os.environ["GITHUB_REF_NAME"] == "v"+v'
+      - name: Install macOS disk image tools
+        if: runner.os == 'macOS'
+        run: python3 -m pip install -r packaging/requirements-macos.txt
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         shell: bash
@@ -62,7 +65,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           cd "dist/${{ matrix.target }}"
-          hdiutil verify ./*.dmg
+          bash "$GITHUB_WORKSPACE/qa/verify-dmg.sh" ./*.dmg
           ditto -x -k ./*-app.zip "$RUNNER_TEMP/app"
           codesign --verify --deep --strict "$RUNNER_TEMP/app/Font Converter.app"
           test "$(lipo -archs "$RUNNER_TEMP/app/Font Converter.app/Contents/MacOS/font-converter")" = arm64

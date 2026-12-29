@@ -102,7 +102,18 @@ def main():
                 run('codesign', '--verify', '--deep', '--strict', app)
                 run('ditto', '-c', '-k', '--keepParent', app, dist / f'{base}-app.zip')
                 dmg = dist / f'{base}.dmg'
-                run('hdiutil', 'create', '-volname', 'Font Converter', '-srcfolder', app, '-ov', '-format', 'UDZO', dmg)
+                # Write Finder metadata directly so CI needs no GUI or Apple Events.
+                from dmgbuild import build_dmg
+                build_dmg(str(dmg), 'Font Converter', settings={
+                    'format': 'UDZO',
+                    'files': [str(app)],
+                    'symlinks': {'Applications': '/Applications'},
+                    'background': 'builtin-arrow',
+                    'window_rect': ((160, 160), (640, 260)),
+                    'icon_locations': {app.name: (150, 116), 'Applications': (490, 116)},
+                    'icon_size': 112,
+                    'text_size': 14,
+                })
                 if identity:
                     run('codesign', '--sign', identity, '--timestamp', dmg)
                 profile = os.environ.get('APPLE_NOTARY_PROFILE')

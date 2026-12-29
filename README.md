@@ -52,6 +52,11 @@ python packaging/package.py --target x86_64-pc-windows-msvc
 python packaging/package.py --target x86_64-pc-windows-msvc --skip-build --binaries-dir target/release
 ```
 
+On macOS, run `python3 -m pip install -r packaging/requirements-macos.txt` in your build environment before packaging. To check a built image run `bash qa/verify-dmg.sh dist/aarch64-apple-darwin/*.dmg`.
+
+- **DMG:** open the image, drag Font Converter to Applications along the arrow, then eject the image.
+- **App ZIP:** unzip and open Font Converter.app directly from a writable folder. No installer is required. Both formats are subject to macOS security checks.
+
 Native artifacts, checksums and build metadata go to `dist/<target>/`. Linux packaging needs dpkg-deb, rpmbuild and the APPIMAGETOOL environment variable. macOS signing and notarization use APPLE_SIGNING_IDENTITY and APPLE_NOTARY_PROFILE. Windows packages are unsigned unless signed separately.
 
 The Windows x64 build and the web client in Chromium and Firefox have been tested locally. Linux, macOS and ARM builds still need verification for 3.0.
