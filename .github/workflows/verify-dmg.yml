@@ -1,0 +1,130 @@
+name: Verify macOS DMG
+on:
+  push:
+    branches: [codex/verify-dmg-66c9f59]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 66c9f5935c851fab3fa6703f374a0d1c73c445e2
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libx11-dev libxi-dev libxcb-xkb-dev rpm
+          curl -fLsS --retry 3 https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage -o "$RUNNER_TEMP/appimagetool"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v7
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
+      - name: Install macOS disk image tools
+        if: runner.os == 'macOS'
+        run: python3 -m pip install -r packaging/requirements-macos.txt
+      - run: cargo build --release --locked
+      - run: python3 packaging/package.py --target "$TARGET" --binaries-dir target/release --skip-build
+      - name: Inspect native packages
+        shell: bash
+        run: |
+          cd "dist/$TARGET"
+          shasum -a 256 -c SHA256SUMS
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            dpkg-deb -I ./*.deb
+            rpm -qip ./*.rpm
+          else
+            bash "$GITHUB_WORKSPACE/qa/verify-dmg.sh" ./*.dmg
+            ditto -x -k ./*-app.zip "$RUNNER_TEMP/from-zip"
+            codesign --verify --strict "$RUNNER_TEMP/from-zip/Font Converter.app"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/${{ matrix.target }}/*
+          retention-days: 5
+      - run: cargo test --locked --workspace
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 66c9f5935c851fab3fa6703f374a0d1c73c445e2
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - name: Install macOS disk image tools
+        if: runner.os == 'macOS'
+        run: python3 -m pip install -r packaging/requirements-macos.txt
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev rpm
+          ARCH=x86_64
+          SHA=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          if [[ '${{ matrix.target }}' == aarch64* ]]; then
+            ARCH=aarch64
+            SHA=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+          fi
+          curl --fail --location "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage" -o "$RUNNER_TEMP/appimagetool"
+          echo "$SHA  $RUNNER_TEMP/appimagetool" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Package native artifacts
+        run: python packaging/package.py --target ${{ matrix.target }} --skip-build
+      - name: Verify Apple Silicon packages
+        if: runner.os == 'macOS'
+        run: |
+          cd "dist/${{ matrix.target }}"
+          bash "$GITHUB_WORKSPACE/qa/verify-dmg.sh" ./*.dmg
+          ditto -x -k ./*-app.zip "$RUNNER_TEMP/app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/app/Font Converter.app"
+          test "$(lipo -archs "$RUNNER_TEMP/app/Font Converter.app/Contents/MacOS/font-converter")" = arm64
+          tar -xzf ./*-cli.tar.gz -C "$RUNNER_TEMP"
+          test "$(lipo -archs "$RUNNER_TEMP/font-converter-cli/font-converter-cli")" = arm64
+      - name: Verify packaged Windows CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem 'dist/${{ matrix.target }}/*-cli.zip' | Select-Object -First 1
+          Expand-Archive -LiteralPath $package.FullName -DestinationPath "$env:RUNNER_TEMP/font-converter-cli"
+          & "$env:RUNNER_TEMP/font-converter-cli/font-converter-cli.exe" --json --dry-run tests/fixtures/Abel-Regular.ttf
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged CLI smoke test failed' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cross-${{ matrix.target }}
+          path: dist/${{ matrix.target }}/*
+          retention-days: 5
+          if-no-files-found: error
